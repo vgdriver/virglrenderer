@@ -1714,7 +1714,7 @@ npt_context_create_resource(struct npt_context *ctx,
       /* SHM resource (ring buffer or generic shared memory). */
       int fd = -1;
       bool dmabuf_backed = false;
-      if (blob_size > npt_hostmem_dmabuf_min_size()) {
+      if (npt_hostmem_should_alloc_dmabuf(blob_size, blob_flags)) {
          fd = npt_hostmem_alloc_dmabuf(blob_size);
          dmabuf_backed = fd >= 0;
       }

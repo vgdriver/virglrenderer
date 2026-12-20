@@ -308,10 +308,11 @@ npt_hostmem_init_once(void)
    hostmem.ready = true;
    hostmem.udmabuf_importable =
       npt_hostmem_probe_udmabuf(hostmem.instance, gipa, pdev, hostmem.type_index);
-   npt_log("hostmem: udmabuf import %s; dmabuf min size %" PRIu64 " bytes",
+   npt_log("hostmem: udmabuf import %s; %s",
            hostmem.udmabuf_importable ? "supported" : "unsupported",
-           hostmem.udmabuf_importable ? NPT_HOSTMEM_DMABUF_MIN_SIZE_UDBMABUF
-                                      : NPT_HOSTMEM_DMABUF_MIN_SIZE_FALLBACK);
+           hostmem.udmabuf_importable
+              ? "GPU dmabuf threshold 64 MiB"
+              : "requiring USE_CROSS_DEVICE for GPU dmabuf");
    return;
 
 fail_instance:
@@ -322,14 +323,15 @@ fail_lib:
    hostmem.lib = NULL;
 }
 
-uint64_t
-npt_hostmem_dmabuf_min_size(void)
+bool
+npt_hostmem_should_alloc_dmabuf(uint64_t size, uint32_t blob_flags)
 {
    call_once(&hostmem_once, npt_hostmem_init_once);
-   if (!hostmem.ready)
-      return UINT64_MAX;
-   return hostmem.udmabuf_importable ? NPT_HOSTMEM_DMABUF_MIN_SIZE_UDBMABUF
-                                     : NPT_HOSTMEM_DMABUF_MIN_SIZE_FALLBACK;
+   if (!hostmem.ready || !size)
+      return false;
+   if (hostmem.udmabuf_importable)
+      return size > NPT_HOSTMEM_DMABUF_MIN_SIZE_UDBMABUF;
+   return !!(blob_flags & VIRGL_RENDERER_BLOB_FLAG_USE_CROSS_DEVICE);
 }
 
 int
