@@ -1707,20 +1707,20 @@ npt_context_create_resource(struct npt_context *ctx,
                             uint32_t res_id,
                             uint64_t blob_id,
                             uint64_t blob_size,
-                            UNUSED uint32_t blob_flags,
+                            uint32_t blob_flags,
                             struct virgl_context_blob *out_blob)
 {
    if (blob_id == 0) {
       /* SHM resource (ring buffer or generic shared memory). */
       int fd = -1;
       bool dmabuf_backed = false;
-      if (blob_size > NPT_HOSTMEM_DMABUF_MIN_SIZE) {
+      if (blob_size > npt_hostmem_dmabuf_min_size()) {
          fd = npt_hostmem_alloc_dmabuf(blob_size);
          dmabuf_backed = fd >= 0;
       }
       if (dmabuf_backed)
-         npt_log("create_resource: res %u (%" PRIu64 " bytes) backed by "
-                 "a GPU dmabuf", res_id, blob_size);
+         npt_log("create_resource: res %u (%" PRIu64 " bytes, flags 0x%x) "
+                 "backed by a GPU dmabuf", res_id, blob_size, blob_flags);
       if (fd < 0)
          fd = os_create_anonymous_file(blob_size, "npt-shmem");
       if (fd < 0)

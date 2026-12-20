@@ -11,14 +11,22 @@
 
 #include "npt_common.h"
 
-/* Blobs above this get Vulkan-exported dmabuf storage instead of a
- * memfd: udmabuf's default size_limit_mb rejects wrapping larger memfd
- * windows, which would leave a D3D12 heap on the per-Unmap copy path. */
-#define NPT_HOSTMEM_DMABUF_MIN_SIZE (32ull << 10)
+/* Default threshold when udmabuf import succeeds (e.g. RADV/ANV):
+ * udmabuf's default size_limit_mb rejects wrapping larger memfd
+ * windows, which would leave a D3D12 heap on the per-Unmap copy path.
+ * When the host Vulkan driver rejects udmabuf import (e.g. NVIDIA),
+ * fall back to the smaller threshold so 64KB heaps get GPU dmabufs. */
+#define NPT_HOSTMEM_DMABUF_MIN_SIZE_UDBMABUF (64ull << 20)
+#define NPT_HOSTMEM_DMABUF_MIN_SIZE_FALLBACK (32ull << 10)
 
 struct npt_resource;
 
 #ifdef __linux__
+/* Minimum SHM blob size that should be backed by a GPU dmabuf on this
+ * host driver (probed once during hostmem init). */
+uint64_t
+npt_hostmem_dmabuf_min_size(void);
+
 /* Allocates `size` bytes of write-back, GPU-importable memory on the
  * GPU the D3D library runs on.  Returns a dmabuf fd or -1. */
 int
@@ -31,6 +39,12 @@ int
 npt_hostmem_blob_dmabuf(const struct npt_resource *res, uint64_t offset,
                         uint64_t size, const char *who);
 #else
+static inline uint64_t
+npt_hostmem_dmabuf_min_size(void)
+{
+   return UINT64_MAX;
+}
+
 static inline int
 npt_hostmem_alloc_dmabuf(UNUSED uint64_t size)
 {

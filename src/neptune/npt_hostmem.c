@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #include "c11/threads.h"
+#include "util/anon_file.h"
 #include "venus-protocol/vulkan.h"
 
 #include "npt_context.h"
@@ -29,6 +30,7 @@ static struct {
    PFN_vkFreeMemory FreeMemory;
    PFN_vkGetMemoryFdKHR GetMemoryFdKHR;
    bool ready;
+   bool udmabuf_importable;
 } hostmem;
 
 static once_flag hostmem_once = ONCE_FLAG_INIT;
@@ -105,6 +107,122 @@ npt_hostmem_pick_type(VkInstance inst, PFN_vkGetInstanceProcAddr gipa,
       }
    }
    return false;
+}
+
+static bool
+npt_hostmem_probe_udmabuf(VkInstance inst, PFN_vkGetInstanceProcAddr gipa,
+                          VkPhysicalDevice pdev, uint32_t pref_type)
+{
+   static const char *dev_exts[] = {
+      "VK_KHR_external_memory_fd",
+      "VK_EXT_external_memory_dma_buf",
+   };
+   PFN_vkCreateDevice CreateDevice =
+      (PFN_vkCreateDevice)gipa(inst, "vkCreateDevice");
+   PFN_vkGetDeviceProcAddr gdpa =
+      (PFN_vkGetDeviceProcAddr)gipa(inst, "vkGetDeviceProcAddr");
+   if (!CreateDevice || !gdpa)
+      return false;
+
+   const float prio = 1.0f;
+   const VkDeviceQueueCreateInfo queue_info = {
+      .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+      .queueFamilyIndex = 0,
+      .queueCount = 1,
+      .pQueuePriorities = &prio,
+   };
+   const VkDeviceCreateInfo dev_info = {
+      .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+      .queueCreateInfoCount = 1,
+      .pQueueCreateInfos = &queue_info,
+      .enabledExtensionCount = ARRAY_SIZE(dev_exts),
+      .ppEnabledExtensionNames = dev_exts,
+   };
+   VkDevice probe_dev = VK_NULL_HANDLE;
+   if (CreateDevice(pdev, &dev_info, NULL, &probe_dev) != VK_SUCCESS)
+      return false;
+
+   PFN_vkDestroyDevice DestroyDevice =
+      (PFN_vkDestroyDevice)gdpa(probe_dev, "vkDestroyDevice");
+   PFN_vkAllocateMemory AllocateMemory =
+      (PFN_vkAllocateMemory)gdpa(probe_dev, "vkAllocateMemory");
+   PFN_vkFreeMemory FreeMemory =
+      (PFN_vkFreeMemory)gdpa(probe_dev, "vkFreeMemory");
+   PFN_vkGetMemoryFdPropertiesKHR GetMemoryFdPropertiesKHR =
+      (PFN_vkGetMemoryFdPropertiesKHR)gdpa(probe_dev,
+                                           "vkGetMemoryFdPropertiesKHR");
+   bool ok = false;
+   if (!AllocateMemory || !FreeMemory || !GetMemoryFdPropertiesKHR)
+      goto out_dev;
+
+   const uint64_t probe_size = 4096;
+   const int memfd = os_create_anonymous_file(probe_size, "npt-udmabuf-probe");
+   if (memfd < 0)
+      goto out_dev;
+
+   if (fcntl(memfd, F_ADD_SEALS, F_SEAL_SHRINK) < 0) {
+      close(memfd);
+      goto out_dev;
+   }
+
+   const int dev_fd = open("/dev/udmabuf", O_RDWR | O_CLOEXEC);
+   if (dev_fd < 0) {
+      close(memfd);
+      goto out_dev;
+   }
+
+   struct udmabuf_create uc = {
+      .memfd = (uint32_t)memfd,
+      .flags = UDMABUF_FLAGS_CLOEXEC,
+      .offset = 0,
+      .size = probe_size,
+   };
+   const int dmabuf_fd = ioctl(dev_fd, UDMABUF_CREATE, &uc);
+   close(dev_fd);
+   close(memfd);
+   if (dmabuf_fd < 0)
+      goto out_dev;
+
+   VkMemoryFdPropertiesKHR fd_props = {
+      .sType = VK_STRUCTURE_TYPE_MEMORY_FD_PROPERTIES_KHR,
+   };
+   VkResult vr = GetMemoryFdPropertiesKHR(
+      probe_dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT,
+      dmabuf_fd, &fd_props);
+   if (vr != VK_SUCCESS || !fd_props.memoryTypeBits) {
+      close(dmabuf_fd);
+      goto out_dev;
+   }
+
+   uint32_t mem_type = pref_type;
+   if (!(fd_props.memoryTypeBits & (1u << mem_type)))
+      mem_type = (uint32_t)__builtin_ctz(fd_props.memoryTypeBits);
+
+   VkImportMemoryFdInfoKHR import_info = {
+      .sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR,
+      .handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT,
+      .fd = dmabuf_fd,
+   };
+   const VkMemoryAllocateInfo alloc_info = {
+      .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+      .pNext = &import_info,
+      .allocationSize = probe_size,
+      .memoryTypeIndex = mem_type,
+   };
+   VkDeviceMemory mem = VK_NULL_HANDLE;
+   vr = AllocateMemory(probe_dev, &alloc_info, NULL, &mem);
+   if (vr != VK_SUCCESS) {
+      close(dmabuf_fd);
+      goto out_dev;
+   }
+
+   FreeMemory(probe_dev, mem, NULL);
+   ok = true;
+
+out_dev:
+   if (DestroyDevice)
+      DestroyDevice(probe_dev, NULL);
+   return ok;
 }
 
 static void
@@ -188,6 +306,12 @@ npt_hostmem_init_once(void)
    hostmem.GetMemoryFdKHR =
       (PFN_vkGetMemoryFdKHR)gdpa(hostmem.device, "vkGetMemoryFdKHR");
    hostmem.ready = true;
+   hostmem.udmabuf_importable =
+      npt_hostmem_probe_udmabuf(hostmem.instance, gipa, pdev, hostmem.type_index);
+   npt_log("hostmem: udmabuf import %s; dmabuf min size %" PRIu64 " bytes",
+           hostmem.udmabuf_importable ? "supported" : "unsupported",
+           hostmem.udmabuf_importable ? NPT_HOSTMEM_DMABUF_MIN_SIZE_UDBMABUF
+                                      : NPT_HOSTMEM_DMABUF_MIN_SIZE_FALLBACK);
    return;
 
 fail_instance:
@@ -196,6 +320,16 @@ fail_instance:
 fail_lib:
    dlclose(hostmem.lib);
    hostmem.lib = NULL;
+}
+
+uint64_t
+npt_hostmem_dmabuf_min_size(void)
+{
+   call_once(&hostmem_once, npt_hostmem_init_once);
+   if (!hostmem.ready)
+      return UINT64_MAX;
+   return hostmem.udmabuf_importable ? NPT_HOSTMEM_DMABUF_MIN_SIZE_UDBMABUF
+                                     : NPT_HOSTMEM_DMABUF_MIN_SIZE_FALLBACK;
 }
 
 int
