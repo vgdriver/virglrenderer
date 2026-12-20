@@ -525,6 +525,7 @@ proxy_context_get_blob(struct virgl_context *base,
       blob->vulkan_info = reply.vulkan_info;
 
    blob->export_format = reply.export_format;
+   blob->drm_modifier = reply.drm_modifier;
 
    proxy_context_resource_add(ctx, res_id);
 

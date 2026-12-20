@@ -305,7 +305,8 @@ npt_renderer_create_resource(uint32_t ctx_id,
                              enum virgl_resource_fd_type *out_fd_type,
                              int *out_res_fd,
                              uint32_t *out_map_info,
-                             uint32_t *out_export_format)
+                             uint32_t *out_export_format,
+                             uint64_t *out_drm_modifier)
 {
    struct npt_context *ctx = npt_renderer_lookup_context(ctx_id);
    if (!ctx)
@@ -319,6 +320,7 @@ npt_renderer_create_resource(uint32_t ctx_id,
    *out_res_fd = blob.u.fd;
    *out_map_info = blob.map_info;
    *out_export_format = blob.export_format;
+   *out_drm_modifier = blob.drm_modifier;
 
    return true;
 }

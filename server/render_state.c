@@ -364,7 +364,8 @@ render_state_create_resource(uint32_t ctx_id,
                              int *out_res_fd,
                              uint32_t *out_map_info,
                              struct virgl_resource_vulkan_info *out_vulkan_info,
-                             uint32_t *out_export_format)
+                             uint32_t *out_export_format,
+                             uint64_t *out_drm_modifier)
 {
    struct render_context *ctx = render_state_lookup_context(ctx_id);
    if (!ctx)
@@ -382,7 +383,8 @@ render_state_create_resource(uint32_t ctx_id,
    case RENDER_BACKEND_NEPTUNE:
       return npt_renderer_create_resource(ctx_id, res_id, blob_id, blob_size,
                                           blob_flags, out_fd_type, out_res_fd,
-                                          out_map_info, out_export_format);
+                                          out_map_info, out_export_format,
+                                          out_drm_modifier);
 #endif
    default:
       return false;

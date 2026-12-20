@@ -118,6 +118,7 @@ struct virgl_resource {
     * bytes need this instead.
     */
    uint32_t export_format;
+   uint64_t drm_modifier;
 
    void *private_data;
 };
@@ -160,7 +161,8 @@ virgl_resource_create_from_fd(uint32_t res_id,
                               const struct iovec *iov,
                               int iov_count,
                               const struct virgl_resource_vulkan_info *vulkan_info,
-                              uint32_t export_format);
+                              uint32_t export_format,
+                              uint64_t drm_modifier);
 
 struct virgl_resource *
 virgl_resource_create_from_opaque_handle(struct virgl_context *ctx,

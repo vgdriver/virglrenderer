@@ -160,6 +160,7 @@ struct render_context_op_create_resource_reply {
     * to it as a bare fd, and the guest's own idea of the format is a
     * depth/bpp guess with no channel order in it. */
    uint32_t export_format;
+   uint64_t drm_modifier;
    /* followed by 1 fd if not VIRGL_RESOURCE_FD_INVALID */
 };
 

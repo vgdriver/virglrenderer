@@ -34,6 +34,7 @@ struct npt_pending_blob {
    /* enum virgl_formats the exporting context created the texture with,
     * or 0 if unknown.  See virgl_resource::export_format. */
    uint32_t virgl_format;
+   uint64_t drm_modifier;
 };
 
 /* Sync Map/Unmap bookkeeping.  Keyed by (resource_id, subresource):
@@ -341,7 +342,8 @@ npt_context_register_pending_blob(struct npt_context *ctx,
                                   enum virgl_resource_fd_type fd_type,
                                   int fd,
                                   uint64_t size,
-                                  uint32_t virgl_format);
+                                  uint32_t virgl_format,
+                                  uint64_t drm_modifier);
 
 struct npt_cmd_com_release_wait;
 

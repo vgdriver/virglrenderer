@@ -51,6 +51,7 @@ struct virgl_context_blob {
    /* enum virgl_formats the exporting context actually created this
     * blob's texture with, or 0 if unknown.  See virgl_resource. */
    uint32_t export_format;
+   uint64_t drm_modifier;
 
    struct virgl_resource_vulkan_info vulkan_info;
 };

@@ -14,7 +14,7 @@
 /* Blobs above this get Vulkan-exported dmabuf storage instead of a
  * memfd: udmabuf's default size_limit_mb rejects wrapping larger memfd
  * windows, which would leave a D3D12 heap on the per-Unmap copy path. */
-#define NPT_HOSTMEM_DMABUF_MIN_SIZE (64ull << 20)
+#define NPT_HOSTMEM_DMABUF_MIN_SIZE (32ull << 10)
 
 struct npt_resource;
 

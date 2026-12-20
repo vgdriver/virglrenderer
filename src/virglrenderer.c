@@ -575,6 +575,13 @@ int virgl_renderer_resource_get_info_ext(int res_handle,
 
    info_ext->version = VIRGL_RENDERER_RESOURCE_INFO_EXT_VERSION;
 
+   struct virgl_resource *res = virgl_resource_lookup(res_handle);
+   if (res && !res->pipe_resource) {
+      info_ext->modifiers = res->drm_modifier;
+      info_ext->has_dmabuf_export = (res->fd_type == VIRGL_RESOURCE_FD_DMABUF);
+      return 0;
+   }
+
    if (state.winsys_initialized) {
       return vrend_winsys_get_attrs_for_texture(info_ext->base.tex_id,
                                                 info_ext->base.virgl_format,
@@ -1255,7 +1262,8 @@ int virgl_renderer_resource_create_blob(const struct virgl_renderer_resource_cre
                                           args->iovecs,
                                           args->num_iovs,
                                           &blob.vulkan_info,
-                                          blob.export_format);
+                                          blob.export_format,
+                                          blob.drm_modifier);
       if (!res)
          return -ENOMEM;
    } else {
@@ -1520,7 +1528,8 @@ virgl_renderer_resource_import_blob(const struct virgl_renderer_resource_import_
                                        NULL,
                                        0,
                                        NULL,
-                                       0 /* format not known here */);
+                                       0 /* format not known here */,
+                                       0);
    if (!res)
       return -ENOMEM;
 

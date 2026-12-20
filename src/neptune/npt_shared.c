@@ -36,6 +36,7 @@
 
 /* D3D11_BIND_SHADER_RESOURCE (d3d11.h); consumers sample the texture. */
 #define NPT_D3D11_BIND_SHADER_RESOURCE 0x8u
+#define NPT_D3D11_BIND_RENDER_TARGET   0x20u
 
 /* DXGI_FORMAT -> enum virgl_formats, for the formats that can back a
  * presentable surface (8-bit RGBA/BGRA and 10-bit RGB10A2).  0 means
@@ -154,7 +155,8 @@ npt_shared_export_handle(struct npt_context *ctx, uint64_t blob_id,
    if (!npt_context_register_pending_blob(ctx, blob_id,
                                           NPT_SHARED_FD_TYPE, fd,
                                           export_size,
-                                          export_virgl_format)) {
+                                          export_virgl_format,
+                                          desc->drm_modifier)) {
       close(fd);
       return NPT_E_FAIL;
    }
@@ -306,6 +308,9 @@ npt_shared_open_res(struct npt_context *ctx, uint64_t device_id,
    desc.meta.sample_quality = 0;
    desc.meta.usage = cmd->usage;
    desc.meta.bind_flags = cmd->bind_flags;
+   if (!is_d3d12 && cmd->export_info.modifier == 0 &&
+       (desc.meta.bind_flags & NPT_D3D11_BIND_SHADER_RESOURCE))
+      desc.meta.bind_flags &= ~NPT_D3D11_BIND_RENDER_TARGET;
    desc.meta.cpu_access_flags = cmd->cpu_access_flags;
    desc.meta.misc_flags = cmd->misc_flags;
    desc.meta.texture_layout = cmd->export_info.texture_layout;

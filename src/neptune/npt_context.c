@@ -1819,6 +1819,7 @@ npt_context_create_resource(struct npt_context *ctx,
          .u.fd = pb->fd,
          .map_info = 0,
          .export_format = pb->virgl_format,
+         .drm_modifier = pb->drm_modifier,
       };
       free(pb);
 
@@ -1832,7 +1833,8 @@ npt_context_register_pending_blob(struct npt_context *ctx,
                                   enum virgl_resource_fd_type fd_type,
                                   int fd,
                                   uint64_t size,
-                                  uint32_t virgl_format)
+                                  uint32_t virgl_format,
+                                  uint64_t drm_modifier)
 {
    struct npt_pending_blob *pb = calloc(1, sizeof(*pb));
    if (!pb)
@@ -1843,6 +1845,7 @@ npt_context_register_pending_blob(struct npt_context *ctx,
    pb->fd = fd;
    pb->size = size;
    pb->virgl_format = virgl_format;
+   pb->drm_modifier = drm_modifier;
 
    mtx_lock(&ctx->pending_blob_mutex);
    _mesa_hash_table_insert(ctx->pending_blob_table, &pb->blob_id, pb);
