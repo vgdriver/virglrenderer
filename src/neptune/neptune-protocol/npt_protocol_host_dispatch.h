@@ -3962,6 +3962,9 @@ npt_dispatch_ID3D12StateObjectProperties_method(struct npt_dispatch_context *ctx
                                                 uint64_t object_id)
 {
     switch (method_index) {
+    case 0:
+        npt_dispatch_ID3D12StateObjectProperties_GetShaderIdentifier(ctx, cmd_flags, object_id);
+        break;
     case 1:
         npt_dispatch_ID3D12StateObjectProperties_GetShaderStackSize(ctx, cmd_flags, object_id);
         break;

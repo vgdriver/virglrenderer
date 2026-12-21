@@ -18,6 +18,91 @@
 #pragma GCC diagnostic ignored "-Wpointer-arith"
 
 /*
+ * ID3D12StateObjectProperties::GetShaderIdentifier
+ */
+
+typedef void *(NPT_STDMETHODCALLTYPE *PFN_ID3D12StateObjectProperties_GetShaderIdentifier)(
+    void *self, const WCHAR *pExportName);
+
+static inline void
+npt_dispatch_ID3D12StateObjectProperties_GetShaderIdentifier(struct npt_dispatch_context *ctx,
+                                                             uint32_t cmd_flags,
+                                                             uint64_t object_id)
+{
+    const WCHAR *pExportName = NULL;
+    {
+        const uint64_t _wstr_size = npt_decode_array_count_unchecked(ctx->decoder);
+        if (_wstr_size) {
+            WCHAR *buf = npt_cs_decoder_alloc_temp(ctx->decoder, _wstr_size);
+            if (!buf) {
+                npt_cs_decoder_set_fatal(ctx->decoder);
+                return;
+            }
+            npt_decode_wchar_array(ctx->decoder, buf, _wstr_size);
+            pExportName = buf;
+        }
+    }
+
+    if (npt_cs_decoder_get_fatal(ctx->decoder)) {
+        npt_log("ID3D12StateObjectProperties_GetShaderIdentifier: malformed arguments");
+        return;
+    }
+
+    void *self = npt_cs_handle_lookup(ctx, object_id,
+                                      NPT_OBJECT_TYPE_ID3D12STATEOBJECTPROPERTIES);
+    if (!self) {
+        (void)npt_cs_decoder_take_handle_miss(ctx->decoder);
+        if (!(cmd_flags & NPT_CMD_FLAG_REPLY)) {
+            npt_cs_decoder_reset_temp_pool(ctx->decoder);
+            return;
+        }
+        npt_log("ID3D12StateObjectProperties_GetShaderIdentifier on unregistered object 0x%016" PRIx64,
+                (uint64_t)object_id);
+        npt_cs_decoder_set_fatal(ctx->decoder);
+        return;
+    }
+
+    if (npt_cs_decoder_take_handle_miss(ctx->decoder)) {
+        if (!(cmd_flags & NPT_CMD_FLAG_REPLY)) {
+            npt_cs_decoder_reset_temp_pool(ctx->decoder);
+            return;
+        }
+        npt_cs_decoder_set_fatal(ctx->decoder);
+        return;
+    }
+
+    PFN_ID3D12StateObjectProperties_GetShaderIdentifier _original = NPT_COM_VTBL_FUNC(
+        PFN_ID3D12StateObjectProperties_GetShaderIdentifier, npt_com_vtable(self),
+        NPT_VTBL_ID3D12StateObjectProperties_GetShaderIdentifier);
+
+    const void *ident = _original(self, pExportName);
+    uint32_t found = ident ? 1u : 0u;
+    uint8_t id_bytes[32];
+    if (ident)
+        memcpy(id_bytes, ident, sizeof(id_bytes));
+    else
+        memset(id_bytes, 0, sizeof(id_bytes));
+
+    if (cmd_flags & NPT_CMD_FLAG_REPLY) {
+        if (!npt_cs_decoder_get_fatal(ctx->decoder)) {
+            if (npt_cs_encoder_acquire(ctx->encoder)) {
+                struct npt_reply_header _reply = {
+                    .cmd_type = NPT_CMD_TYPE(255, NPT_IFACE_ID_ID3D12StateObjectProperties,
+                                             NPT_METHOD_ID3D12StateObjectProperties_GetShaderIdentifier),
+                    .cmd_return = 0,
+                };
+                npt_cs_encoder_write(ctx->encoder, sizeof(_reply), &_reply, sizeof(_reply));
+                npt_encode_uint32_t(ctx->encoder, &found);
+                npt_cs_encoder_write(ctx->encoder, sizeof(id_bytes), id_bytes, sizeof(id_bytes));
+                npt_cs_encoder_release(ctx->encoder);
+            }
+        }
+    }
+
+    npt_cs_decoder_reset_temp_pool(ctx->decoder);
+}
+
+/*
  * ID3D12StateObjectProperties::GetShaderStackSize
  */
 
