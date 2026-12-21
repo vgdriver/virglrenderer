@@ -97,14 +97,9 @@ npt_capset_backend_caps(void)
     * and it is the backend the UMD's DXIL path is validated on. */
    return VIRGL_RENDERER_CAPSET_NEPTUNE_CAP_DXIL;
 #else
-   /* Every D3D12 backend takes DXBC.  DXIL is claimed only for a backend
-    * the UMD's DXIL path is validated on, which no Linux backend is, and
-    * nothing a backend reports can stand in for that validation.
-    *
-    * EXTERNAL_BUFFERS is safe to claim before dxvk is loaded: a dxvk
-    * without the exports answers the guest's first bind with E_NOTIMPL,
-    * and the guest drops back to the map ring. */
-   return VIRGL_RENDERER_CAPSET_NEPTUNE_CAP_D3D11_EXTERNAL_BUFFERS;
+   /* vkd3d-proton's dxil-spirv front end takes DXIL natively. */
+   return VIRGL_RENDERER_CAPSET_NEPTUNE_CAP_D3D11_EXTERNAL_BUFFERS |
+          VIRGL_RENDERER_CAPSET_NEPTUNE_CAP_DXIL;
 #endif
 }
 
